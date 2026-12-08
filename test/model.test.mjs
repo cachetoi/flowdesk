@@ -1,0 +1,8 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {seed,submit,decide,revise,metrics,csv} from '../public/model.mjs';
+const input={title:'Test',requester:'Demo',description:'Details',category:'Purchasing',priority:'Normal'};
+test('seed consistent metrics',()=>{const s=seed();assert.equal(metrics(s.requests).total,12);assert.equal(metrics(s.requests).completed,7)});
+test('routing and notification',()=>{const s=seed();s.rules.Purchasing='Custom manager';const r=submit(s,input);assert.equal(r.approver,'Custom manager');assert.equal(s.notifications[0].id,r.id);assert.equal(s.audit[0].action,'Submitted')});
+test('approval and completion',()=>{const s=seed();const r=submit(s,input);assert.throws(()=>decide(s,r.id,'Completed'));decide(s,r.id,'Approved');decide(s,r.id,'In progress');decide(s,r.id,'Completed');assert.ok(r.completed);assert.throws(()=>decide(s,r.id,'Approved'))});
+test('changes require reason and support revision',()=>{const s=seed();const r=submit(s,input);assert.throws(()=>decide(s,r.id,'Changes requested'));decide(s,r.id,'Changes requested','More detail');revise(s,r.id,'New details');assert.equal(r.status,'Pending approval');assert.equal(r.description,'New details')});
+test('invalid intake rejected',()=>{assert.throws(()=>submit(seed(),{...input,title:' '}));assert.throws(()=>submit(seed(),{...input,category:'Invalid'}))});
+test('CSV escapes quotes and spreadsheet formulas',()=>{const s=seed();const r=submit(s,{...input,title:'=1+1',description:'A "quote"'});const out=csv([r]);assert.ok(out.includes('"\'=1+1"'));assert.ok(out.includes('"A ""quote"""'))});
